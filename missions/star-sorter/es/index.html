@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Sorter (Clasificador de estrellas) | Sciesmic Labs</title>
+<style>
+:root{--blue:#1c75bc;--cyan:#00aeef;--navy:#0b3c66;--tint:#eaf4fb;--teal:#0f9d9a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1d2733;background:#f3f6f9}
+header{background:var(--navy);color:#fff;padding:10px 16px 12px;position:relative}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--cyan);font-weight:700}
+h1{margin:2px 0 0;font-size:22px}
+.sub{font-size:13px;color:#bcd6ee;margin-top:2px}
+main{display:grid;grid-template-columns:310px 1fr;gap:12px;padding:12px;max-width:1180px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel h2{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.ctl{margin-bottom:12px}
+.ctl label,.ctl .lbl{font-weight:700;font-size:13px;display:block;margin-bottom:5px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.seg.r4{grid-template-columns:repeat(4,1fr)}
+.seg button{border:2px solid #cfe0ef;background:#fff;border-radius:8px;padding:7px 2px;font-size:12.5px;cursor:pointer;font-weight:700;color:var(--navy)}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.seg button:focus-visible,.btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.btn{width:100%;border:none;border-radius:10px;padding:11px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px}
+.go{background:var(--teal);color:#fff;border-bottom:4px solid #0a6e6c}
+.reset{background:#e9eef3;color:var(--navy)}
+.pred{width:100%;padding:7px;border:2px solid #cfe0ef;border-radius:8px;font-size:13px}
+.stage{display:grid;grid-template-columns:1fr 260px;gap:12px}
+@media(max-width:1000px){.stage{grid-template-columns:1fr}}
+canvas{width:100%;display:block;border-radius:10px}
+#hr{background:#0b1a2e}
+#star{background:#08111f}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.r{background:var(--tint);border-radius:8px;padding:6px 8px}
+.r .k{font-size:11px;color:#45525f}
+.r .v{font-size:17px;font-weight:700;color:var(--navy)}
+.result{margin-top:8px;border-radius:10px;padding:10px;font-weight:700;text-align:center;font-size:16px;display:none}
+.MS{background:#e3f4ea;color:#1e6b3f}.G{background:#fff4d6;color:#8a5a00}.SG{background:#fde8e8;color:#a32020}.WD{background:#e6eefb;color:#1f4f9a}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--navy);color:#fff;padding:5px;text-align:left}
+td{border-bottom:1px solid #e3eaf1;padding:5px}
+.note{font-size:11.5px;color:#45525f;margin-top:8px;line-height:1.4}
+footer{text-align:center;font-size:11px;color:#6b7886;padding:10px}
+</style>
+</head>
+<body>
+<header><div class="kick">MISIÓN DE REPASO 5 · ESTACIÓN 5 · LABORATORIO DE SIMULACIÓN</div><h1>Star Sorter (Clasificador de estrellas)</h1><div class="sub">Construye una estrella: elige su temperatura de superficie y su tamaño, y ubícala en el diagrama H-R.</div></header>
+<main>
+ <section class="panel" aria-label="Ajustes de la estrella">
+  <h2>Ajustes de la estrella</h2>
+  <div class="ctl"><span class="lbl" id="lt">Temperatura</span><div class="seg" role="group" aria-labelledby="lt" id="temp"></div></div>
+  <div class="ctl"><span class="lbl" id="lr">Radio (Sol = 1)</span><div class="seg r4" role="group" aria-labelledby="lr" id="radius"></div></div>
+  <div class="ctl"><span class="lbl" id="lp">Estrellas conocidas</span><div class="seg" role="group" aria-labelledby="lp" id="presets"></div></div>
+  <div class="ctl"><label for="pred">Predicción</label><input id="pred" class="pred" placeholder="p. ej., más brillante que el Sol"></div>
+  <button class="btn go" id="go">Ubicar la estrella</button>
+  <button class="btn reset" id="reset">Reiniciar</button>
+  <p class="note">Modelo de enseñanza. Luminosidad = radio² × (temperatura ÷ 5,772 K)⁴, en unidades del Sol. Los ajustes de las estrellas están redondeados de valores publicados; el tipo de estrella depende de dónde queda en el diagrama.</p>
+ </section>
+ <section>
+  <div class="stage">
+   <div class="panel"><h2>Diagrama H-R</h2><canvas id="hr" width="760" height="520" role="img" aria-label="Diagrama de Hertzsprung-Russell con estrellas ubicadas"></canvas></div>
+   <div class="panel"><h2>Tu estrella</h2><canvas id="star" width="260" height="220" role="img" aria-label="Dibujo de la estrella comparada con el Sol"></canvas>
+    <div class="read">
+     <div class="r"><div class="k">Temperatura</div><div class="v" id="rT">–</div></div>
+     <div class="r"><div class="k">Radio (Sol = 1)</div><div class="v" id="rR">–</div></div>
+     <div class="r" style="grid-column:1/3"><div class="k">Luminosidad (Sol = 1)</div><div class="v" id="rL">–</div></div>
+    </div>
+    <div class="result" id="result" aria-live="polite"></div>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:12px"><h2>Registro de datos</h2>
+   <table><thead><tr><th>#</th><th>Temperatura</th><th>Radio (Sol = 1)</th><th>Luminosidad (Sol = 1)</th><th>Tipo de estrella</th><th>Predicción</th></tr></thead><tbody id="log"></tbody></table>
+  </div>
+ </section>
+</main>
+<footer>Star Sorter · Misión: Circuito SST, Big Bend · ©Sciesmic 2026 | sciesmic.com</footer>
+<script>
+// Star Sorter teaching model (Sciesmic). Shared by the sim (embedded) and by expected-results generation (node).
+// Luminosity from size and temperature: L = R^2 * (T / 5772 K)^4, in Sun units (Stefan-Boltzmann law, ratio form).
+const MODEL = {
+  Tsun: 5772,
+  temps: [3000, 3300, 3700, 4500, 5800, 7500, 10000, 15000, 25000],   // K
+  radii: [0.01, 0.2, 1, 3, 10, 50, 200, 700],                          // Sun = 1
+  presets: { sun: [5800, 1], antares: [3700, 700], barnard: [3300, 0.2], siriusb: [25000, 0.01], rigel: [15000, 50] },
+};
+function lum(T, R) { return R * R * Math.pow(T / MODEL.Tsun, 4); }
+// Approximate main-sequence luminosity at a given temperature (teaching fit).
+function lumMS(T) { return Math.pow(T / MODEL.Tsun, 7); }
+// Class codes: WD white dwarf, MS main sequence, G giant, SG supergiant
+function classify(T, R) {
+  const L = lum(T, R), ratio = L / lumMS(T);
+  if (R < 0.05 || ratio < 0.05) return 'WD';
+  if (ratio <= 10) return 'MS';
+  if (L >= 10000) return 'SG';
+  return 'G';
+}
+function fmtL(L) {
+  if (L >= 100) return Math.round(L).toLocaleString('en-US');
+  if (L >= 1) return L.toFixed(1);
+  if (L >= 0.01) return L.toFixed(2);
+  if (L >= 0.001) return L.toFixed(3);
+  return L.toExponential(1);
+}
+function run(T, R) { const L = lum(T, R); return { T, R, L, Ltxt: fmtL(L), cls: classify(T, R) }; }
+
+
+const S = {"locale": "es-MX", "dec": ".", "sun": "Sol", "sun_ring": "anillo punteado = tamaño del Sol", "x_axis": "Temperatura de superficie (más caliente a la izquierda)", "y_axis": "Luminosidad (Sol = 1)", "ms_lbl": "secuencia principal", "sg_lbl": "supergigantes", "g_lbl": "gigantes", "wd_lbl": "enanas blancas", "names": {"sun": "Sol", "antares": "Antares", "barnard": "Estrella de Barnard", "siriusb": "Sirio B", "rigel": "Rigel"}, "cls": {"MS": "Estrella de la secuencia principal", "G": "Gigante", "SG": "Supergigante", "WD": "Enana blanca"}};
+const state = {T:5800, R:1, n:0, plotted:[]};
+const fmtN = v => v.toLocaleString(S.locale);
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sup = e => '10'+String(e).split('').map(c=>SUP[c]).join('');
+const lumTxt = L => { const t = fmtL(L); return /e/.test(t) ? t.replace(/e([+-]\d+)/, (m,e)=>' × '+sup(+e)) : (L>=100 ? fmtN(Math.round(L)) : t.replace('.', S.dec)); };
+function tcol(T){ // star color by temperature
+  const stops=[[3000,[255,120,70]],[3700,[255,160,90]],[4500,[255,200,130]],[5800,[255,240,200]],[7500,[245,245,255]],[10000,[200,215,255]],[25000,[150,175,255]]];
+  for(let i=1;i<stops.length;i++){ if(T<=stops[i][0]){ const [a,ca]=stops[i-1],[b,cb]=stops[i],f=(T-a)/(b-a); return 'rgb('+ca.map((c,j)=>Math.round(c+(cb[j]-c)*f)).join(',')+')'; } }
+  return 'rgb(150,175,255)';
+}
+function seg(id, vals, label, key){
+  const el=document.getElementById(id); el.innerHTML='';
+  vals.forEach(v=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label(v); b.dataset.v=v;
+    b.onclick=()=>{ state[key]=v; changed(); }; el.appendChild(b); });
+}
+function mark(){
+  document.querySelectorAll('#temp button').forEach(b=>b.classList.toggle('on', +b.dataset.v===state.T));
+  document.querySelectorAll('#radius button').forEach(b=>b.classList.toggle('on', +b.dataset.v===state.R));
+  document.querySelectorAll('#presets button').forEach(b=>{ const p=MODEL.presets[b.dataset.v]; b.classList.toggle('on', p[0]===state.T && p[1]===state.R); });
+}
+function changed(){ mark(); drawStar(); document.getElementById('rL').textContent='–'; document.getElementById('result').style.display='none'; }
+function controls(){
+  seg('temp', MODEL.temps, v=>fmtN(v)+' K', 'T');
+  seg('radius', MODEL.radii, v=>String(v).replace('.', S.dec), 'R');
+  const el=document.getElementById('presets'); el.innerHTML='';
+  Object.keys(MODEL.presets).forEach(k=>{ const b=document.createElement('button'); b.type='button'; b.textContent=S.names[k]; b.dataset.v=k;
+    b.onclick=()=>{ [state.T,state.R]=MODEL.presets[k]; changed(); }; el.appendChild(b); });
+  mark();
+}
+// H-R diagram: x = temperature, hot on the LEFT (log scale); y = luminosity (log scale)
+const hr=document.getElementById('hr'), hx=hr.getContext('2d');
+const PAD={l:78,r:20,t:20,b:56}, TMIN=2500, TMAX=30000, LMIN=1e-5, LMAX=1e7;
+const X = T => PAD.l + (Math.log10(TMAX)-Math.log10(T))/(Math.log10(TMAX)-Math.log10(TMIN))*(hr.width-PAD.l-PAD.r);
+const Y = L => hr.height-PAD.b - (Math.log10(L)-Math.log10(LMIN))/(Math.log10(LMAX)-Math.log10(LMIN))*(hr.height-PAD.t-PAD.b);
+function drawHR(){
+  const W=hr.width,H=hr.height; hx.clearRect(0,0,W,H);
+  hx.strokeStyle='rgba(255,255,255,.12)'; hx.lineWidth=1; hx.font='13px Arial'; hx.fillStyle='#bcd6ee';
+  for(let e=-5;e<=7;e++){ const y=Y(Math.pow(10,e)); hx.beginPath(); hx.moveTo(PAD.l,y); hx.lineTo(W-PAD.r,y); hx.stroke();
+    if(e%2===0){ hx.textAlign='right'; hx.fillText(e>=0&&e<=4?fmtN(Math.pow(10,e)):(e<0&&e>=-2?String(Math.pow(10,e)).replace('.',S.dec):sup(e)), PAD.l-6, y+4); } }
+  [3000,5000,10000,20000].forEach(T=>{ const x=X(T); hx.beginPath(); hx.moveTo(x,PAD.t); hx.lineTo(x,H-PAD.b); hx.stroke(); hx.textAlign='center'; hx.fillText(fmtN(T)+' K', x, H-PAD.b+18); });
+  hx.fillStyle='#fff'; hx.font='bold 13px Arial'; hx.textAlign='center'; hx.fillText(S.x_axis, (PAD.l+W-PAD.r)/2, H-12);
+  hx.save(); hx.translate(18,(PAD.t+H-PAD.b)/2); hx.rotate(-Math.PI/2); hx.fillText(S.y_axis,0,0); hx.restore();
+  // main-sequence band
+  hx.strokeStyle='rgba(15,157,154,.55)'; hx.lineWidth=16; hx.lineCap='round'; hx.beginPath();
+  for(let T=2900;T<=26000;T*=1.05){ const x=X(T), y=Y(lumMS(T)); T===2900?hx.moveTo(x,y):hx.lineTo(x,y); } hx.stroke();
+  hx.font='bold 13px Arial'; hx.fillStyle='#7fe0dc'; hx.textAlign='left'; hx.fillText(S.ms_lbl, X(9000)+14, Y(lumMS(9000))+22);
+  hx.fillStyle='#ffb3a0'; hx.fillText(S.sg_lbl, X(5200), Y(3e5)); hx.fillStyle='#ffe29a'; hx.fillText(S.g_lbl, X(5000), Y(150));
+  hx.fillStyle='#b8cbff'; hx.fillText(S.wd_lbl, X(22000), Y(2e-4)+18);
+  // plotted stars
+  state.plotted.forEach((p,i)=>{ const x=X(p.T), y=Y(Math.max(LMIN*1.2,Math.min(LMAX/1.2,p.L))); const r=Math.max(4,Math.min(16,5+2*Math.log10(p.R*10)));
+    hx.beginPath(); hx.arc(x,y,r,0,7); hx.fillStyle=tcol(p.T); hx.fill(); hx.lineWidth=2; hx.strokeStyle= i===state.plotted.length-1?'#00aeef':'#fff'; hx.stroke();
+    hx.fillStyle='#fff'; hx.font='bold 12px Arial'; hx.textAlign='left'; hx.fillText(String(p.n), x+r+3, y-r+2); });
+}
+const st=document.getElementById('star'), sx=st.getContext('2d');
+function drawStar(){
+  const W=st.width,H=st.height; sx.clearRect(0,0,W,H);
+  sx.fillStyle='#fff'; for(let i=0;i<40;i++){ sx.globalAlpha=.4; sx.fillRect((i*73)%W,(i*131)%H,1.5,1.5);} sx.globalAlpha=1;
+  // size drawn on a log scale so 0.01 and 700 both fit; the Sun (R = 1) is the dashed reference ring
+  const rad = R => 6 + (Math.log10(R)+2)/(Math.log10(700)+2)*86;
+  const r=rad(state.R), cx=W/2, cy=H/2-6;
+  const g=sx.createRadialGradient(cx,cy,r*.2,cx,cy,r*1.4); g.addColorStop(0,tcol(state.T)); g.addColorStop(1,'rgba(0,0,0,0)');
+  sx.fillStyle=g; sx.beginPath(); sx.arc(cx,cy,r*1.4,0,7); sx.fill(); sx.fillStyle=tcol(state.T); sx.beginPath(); sx.arc(cx,cy,r,0,7); sx.fill();
+  sx.setLineDash([4,4]); sx.strokeStyle='#ffe29a'; sx.lineWidth=1.5; sx.beginPath(); sx.arc(cx,cy,rad(1),0,7); sx.stroke(); sx.setLineDash([]);
+  sx.fillStyle='#bcd6ee'; sx.font='11px Arial'; sx.textAlign='center'; sx.fillText(S.sun_ring, cx, H-8);
+  document.getElementById('rT').textContent=fmtN(state.T)+' K';
+  document.getElementById('rR').textContent=String(state.R).replace('.', S.dec)+' × '+S.sun;
+}
+function plot(){
+  const res=run(state.T,state.R); state.n++;
+  const p={n:state.n,T:state.T,R:state.R,L:res.L,cls:res.cls,pred:document.getElementById('pred').value.trim()};
+  state.plotted.push(p);
+  document.getElementById('rL').textContent=lumTxt(res.L)+' × '+S.sun;
+  const box=document.getElementById('result'); box.className='result '+res.cls; box.style.display='block'; box.textContent=S.cls[res.cls];
+  const tr=document.createElement('tr');
+  [p.n, fmtN(p.T)+' K', String(p.R).replace('.', S.dec), lumTxt(p.L), S.cls[p.cls], p.pred||'–'].forEach(v=>{ const td=document.createElement('td'); td.textContent=v; tr.appendChild(td); });
+  document.getElementById('log').appendChild(tr);
+  drawHR();
+}
+function reset(){ state.T=5800; state.R=1; state.n=0; state.plotted=[]; document.getElementById('log').innerHTML=''; document.getElementById('pred').value='';
+  document.getElementById('result').style.display='none'; document.getElementById('rL').textContent='–'; mark(); drawStar(); drawHR(); }
+document.getElementById('go').onclick=plot; document.getElementById('reset').onclick=reset;
+controls(); drawStar(); drawHR();
+</script>
+</body>
+</html>
