@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed Box Lab | Sciesmic Labs</title>
+<style>
+:root{--blue:#1c75bc;--cyan:#00aeef;--navy:#0b3c66;--tint:#eaf4fb;--teal:#0f9d9a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1d2733;background:#f3f6f9}
+header{background:var(--navy);color:#fff;padding:10px 16px 12px;position:relative}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--cyan);font-weight:700}
+h1{margin:2px 0 0;font-size:22px}
+.sub{font-size:13px;color:#bcd6ee;margin-top:2px}
+main{display:grid;grid-template-columns:300px 1fr;gap:12px;padding:12px;max-width:1180px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel h2{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.ctl{margin-bottom:12px}
+.ctl label{font-weight:700;font-size:13px;display:block;margin-bottom:5px}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+.seg button{border:2px solid #cfe0ef;background:#fff;border-radius:8px;padding:7px 4px;font-size:13px;cursor:pointer;font-weight:700;color:var(--navy);line-height:1.2}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.seg button:disabled{opacity:.55;cursor:default}
+.seg button:focus-visible,.btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.btn{width:100%;border:none;border-radius:10px;padding:11px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px}
+.go{background:var(--teal);color:#fff;border-bottom:4px solid #0a6e6c}
+.go:disabled{opacity:.6;cursor:default}
+.reset{background:#e9eef3;color:var(--navy)}
+.pred{width:100%;padding:7px;border:2px solid #cfe0ef;border-radius:8px;font-size:13px}
+.speedrow{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:8px}
+.stage{display:grid;grid-template-columns:1fr 250px;gap:12px}
+@media(max-width:1000px){.stage{grid-template-columns:1fr}}
+canvas{width:100%;display:block;border-radius:10px;background:#f4f8fb}
+.read{display:grid;grid-template-columns:1fr;gap:6px}
+.r{background:var(--tint);border-radius:8px;padding:6px 8px}
+.r .k{font-size:11px;color:#45525f}
+.r .v{font-size:18px;font-weight:700;color:var(--navy)}
+.counter{border:2px solid var(--teal);border-radius:10px;padding:8px;margin-top:8px}
+.counter h3{margin:0 0 6px;font-size:13px;color:var(--teal);letter-spacing:.06em}
+.crow{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed #d5e3ee}
+.crow:last-child{border-bottom:none}
+.crow b{font-size:15px;color:var(--navy)}
+.evid{margin-top:8px;font-size:12.5px;background:#fff8e6;border-left:4px solid #e0b84a;padding:6px 8px;border-radius:6px;min-height:34px}
+.result{margin-top:8px;border-radius:10px;padding:10px;font-weight:700;text-align:center;font-size:15px;display:none;background:#e3f4ea;color:#1e6b3f}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--navy);color:#fff;padding:5px;text-align:left}
+td{border-bottom:1px solid #e3eaf1;padding:5px}
+.note{font-size:11.5px;color:#45525f;margin-top:8px;line-height:1.4}
+footer{text-align:center;font-size:11px;color:#6b7886;padding:10px}
+</style>
+</head>
+<body>
+<header><div class="kick">REVIEW MISSION 4 · STATION 5 · SIMULATION LAB</div><h1>Sealed Box Lab</h1><div class="sub">Pick a change and a box, put it on the scale, and watch where every atom goes.</div></header>
+<main>
+ <section class="panel" aria-label="Lab settings">
+  <h2>Lab settings</h2>
+  <div class="ctl"><label id="lc">Change</label><div class="seg" role="group" aria-labelledby="lc" id="rx"></div></div>
+  <div class="ctl"><label id="lb">Box</label><div class="seg" role="group" aria-labelledby="lb" id="box"></div></div>
+  <div class="ctl"><label for="pred">Prediction</label><input id="pred" class="pred" placeholder="e.g. about 248 g after"></div>
+  <button class="btn go" id="go">Run the change</button>
+  <button class="btn reset" id="reset">Reset</button>
+  <div class="speedrow"><span>Playback speed</span><div class="seg" id="warp" style="grid-template-columns:repeat(3,1fr);flex:1"></div></div>
+  <div class="result" id="result" role="status" aria-live="polite"></div>
+  <p class="note">Teaching model. All masses are Sciesmic sample values, not real lab data. Atom counts are a scaled model. Every setup starts at 250.0 g (box + contents).</p>
+ </section>
+ <section>
+  <div class="panel stage">
+   <canvas id="scene" width="640" height="440" aria-label="A box on a digital scale with molecules moving in and out"></canvas>
+   <div>
+    <div class="read">
+     <div class="r"><div class="k">Scale reading</div><div class="v" id="vs">250.0 g</div></div>
+     <div class="r"><div class="k">Time</div><div class="v" id="vt">0.0 s</div></div>
+    </div>
+    <div class="counter" aria-live="off">
+     <h3>ATOM COUNTER</h3>
+     <div class="crow"><span>Atoms in the box at start</span><b id="c0">0</b></div>
+     <div class="crow"><span>Came in from the air</span><b id="c1">+0</b></div>
+     <div class="crow"><span>Left as gas</span><b id="c2">−0</b></div>
+     <div class="crow"><span>In the box now</span><b id="c3">0</b></div>
+    </div>
+    <div class="evid" id="evid">Evidence of a new substance appears here during the run.</div>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+   <h2>Data log</h2>
+   <table><thead><tr><th>#</th><th>Change</th><th>Box</th><th>Prediction</th><th>Before (g)</th><th>After (g)</th><th>Change (g)</th></tr></thead><tbody id="log"></tbody></table>
+  </div>
+ </section>
+</main>
+<footer>©Sciesmic 2026 | sciesmic.com · Sealed Box Lab · Mission: Where Did the Mass Go?</footer>
+<script>
+// Sealed Box Lab teaching model (shared by the sim and the Teacher Key). All masses are Sciesmic sample values.
+// Every setup starts at 250.0 g on the scale (container + contents). Atom counts are a scaled particle model.
+const REACTIONS = {
+  soda:  { key: "soda",  chem: true,  start: 250.0, openDelta: -2.2,
+           // NaHCO3 + CH3COOH -> NaCH3COO + H2O + CO2 ; 5 CO2 molecules shown leaving when open
+           atomsStart: 60, atomsOutOpen: 15, atomsInOpen: 0, gas: "CO2" },
+  grass: { key: "grass", chem: true,  start: 250.0, openDelta: -4.7,
+           // C6H12O6 + 6O2 -> 6CO2 + 6H2O ; open: 12 O atoms (6 O2) drawn in from the air, 36 atoms leave as gas
+           atomsStart: 24, atomsOutOpen: 36, atomsInOpen: 12, gas: "CO2 + H2O" },
+  steel: { key: "steel", chem: true,  start: 250.0, openDelta: +0.6,
+           // 4Fe + 3O2 -> 2Fe2O3 ; open: 6 O atoms (3 O2) drawn in from the air
+           atomsStart: 4, atomsOutOpen: 0, atomsInOpen: 6, gas: "O2 in" },
+  ice:   { key: "ice",   chem: false, start: 250.0, openDelta: 0.0,
+           atomsStart: 30, atomsOutOpen: 0, atomsInOpen: 0, gas: "" },
+};
+// Sealed runs: the air inside the box is part of the starting mass and atom count, so nothing changes.
+const SEALED_AIR_ATOMS = { soda: 0, grass: 12, steel: 6, ice: 0 };
+
+function runModel(rx, sealed) {
+  const R = REACTIONS[rx];
+  const before = R.start;
+  const after = sealed ? before : Math.round((before + R.openDelta) * 10) / 10;
+  const startAtoms = R.atomsStart + (sealed ? SEALED_AIR_ATOMS[rx] : 0);
+  const out = sealed ? 0 : R.atomsOutOpen, inn = sealed ? 0 : R.atomsInOpen;
+  return { rx, sealed, chem: R.chem, before, after, change: Math.round((after - before) * 10) / 10,
+           atomsStart: startAtoms, atomsOut: out, atomsIn: inn, atomsEnd: startAtoms - out + inn };
+}
+
+const S = {"locale": "en-US", "open": "Open", "sealed": "Sealed", "lid": "LID ON", "openTop": "OPEN TOP", "notScale": "Not to scale", "rx": {"soda": "Baking soda + vinegar", "grass": "Dry grass burns", "steel": "Steel wool burns", "ice": "Ice melts"}, "evid": {"soda": "Bubbles of a new gas (carbon dioxide) form.", "grass": "Flame, smoke and ash: new substances form.", "steel": "The wool glows and turns into a dark new solid (iron oxide).", "ice": "No new substance: the water is still water (physical change)."}, "evidWait": "Evidence of a new substance appears here during the run.", "done": "Run done: {b} g before, {a} g after."};
+const RUN_S = 12, BURN0 = 2, BURN1 = 9;            // run length and reaction window (s); the Teacher Key figure uses the same timing
+const state = {rx:'soda', sealed:false, warp:2, running:false, t:0, runs:0, done:false};
+const ATOM = {C:'#3a3f45', O:'#d64545', H:'#ffffff', Fe:'#b5651d'};
+const MOL = {CO2:['O','C','O'], H2O:['H','O','H'], O2:['O','O']};
+// gas molecules for each run: kind, role ('out' leaves when open, 'in' enters when open / sits in sealed air and is used up)
+function gasPlan(rx){
+  if(rx==='soda') return Array.from({length:5},()=>({k:'CO2', role:'out'}));
+  if(rx==='grass') return [...Array.from({length:6},()=>({k:'CO2',role:'out'})), ...Array.from({length:6},()=>({k:'H2O',role:'out'})), ...Array.from({length:6},()=>({k:'O2',role:'in'}))];
+  if(rx==='steel') return Array.from({length:3},()=>({k:'O2', role:'in'}));
+  return [];
+}
+let mols = [];
+function rand(a,b){return a+Math.random()*(b-a);}
+function setup(){
+  const box = boxRect();
+  mols = gasPlan(state.rx).map((m,i)=>{
+    const o = {...m, x:0, y:0, vx:rand(-40,40), vy:rand(-40,40), born:rand(0,1), gone:false};
+    if(m.role==='in'){ // starts outside (open) or inside the sealed air
+      if(state.sealed){ o.x=rand(box.x+20,box.x+box.w-20); o.y=rand(box.y+20,box.y+box.h*0.45); }
+      else { o.x=box.x+box.w/2+rand(-60,60); o.y=rand(18,box.y-30); }
+    } else { o.x = box.x+box.w/2+rand(-30,30); o.y = box.y+box.h-70; }
+    return o;
+  });
+}
+function seg(id, vals, fmt, key){
+  const el=document.getElementById(id); el.innerHTML='';
+  vals.forEach(v=>{const b=document.createElement('button'); b.textContent=fmt(v); b.className=state[key]===v?'on':'';
+    b.setAttribute('aria-pressed', state[key]===v); b.disabled = state.running && key!=='warp';
+    b.onclick=()=>{ if(state.running && key!=='warp') return; state[key]=v; drawControls(); if(key!=='warp') reset(); }; el.appendChild(b);});
+}
+function drawControls(){
+  seg('rx', ['soda','grass','steel','ice'], v=>S.rx[v], 'rx');
+  seg('box', [false,true], v=>v?S.sealed:S.open, 'sealed');
+  seg('warp', [1,2,4], v=>v+'×', 'warp');
+}
+const fmt1 = x => x.toLocaleString(S.locale,{minimumFractionDigits:1, maximumFractionDigits:1});
+function boxRect(){ return {x:180, y:120, w:280, h:200}; }
+const smooth = u => u<=0?0:u>=1?1:u*u*(3-2*u);
+function prog(){ return smooth((state.t-BURN0)/(BURN1-BURN0)); }
+
+function drawMol(ctx, m, x, y, r){
+  const els = MOL[m.k]; const n = els.length;
+  els.forEach((e,i)=>{ const dx = (i-(n-1)/2)*r*1.55; const dy = (m.k==='H2O' && e==='H') ? r*0.7 : 0;
+    ctx.beginPath(); ctx.arc(x+dx, y+dy, e==='H'?r*0.75:r, 0, 7); ctx.fillStyle=ATOM[e]; ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle='#0b3c66'; ctx.stroke(); });
+}
+function drawContents(ctx, box, p){
+  const cx = box.x+box.w/2, base = box.y+box.h-8;
+  const rx = state.rx;
+  if(rx==='soda'){ // cup with liquid; bubbles while reacting
+    ctx.fillStyle='#ffffff'; ctx.strokeStyle='#0b3c66'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cx-55,base-90); ctx.lineTo(cx-45,base); ctx.lineTo(cx+45,base); ctx.lineTo(cx+55,base-90); ctx.stroke();
+    ctx.fillStyle='#cfe8f7'; ctx.beginPath(); ctx.moveTo(cx-51,base-60); ctx.lineTo(cx-45,base-2); ctx.lineTo(cx+45,base-2); ctx.lineTo(cx+51,base-60); ctx.fill();
+    if(p>0 && p<1){ for(let i=0;i<14;i++){ ctx.beginPath(); ctx.arc(cx+rand(-40,40), base-rand(5,58), rand(2,5), 0, 7); ctx.strokeStyle='#1c75bc'; ctx.stroke(); } }
+    ctx.fillStyle='#f2efe6'; ctx.fillRect(cx-30, base-8-Math.round(16*(1-p)), 60, Math.round(16*(1-p))); // baking soda pile shrinks
+  } else if(rx==='grass'){
+    const h = 70*(1-p);
+    ctx.strokeStyle='#b5a046'; ctx.lineWidth=3;
+    for(let i=0;i<16;i++){ const x=cx-70+i*9.3; ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x+((i%3)-1)*4, base-h*(0.7+0.3*((i*7)%5)/5)); ctx.stroke(); }
+    ctx.fillStyle='#7d7d7d'; ctx.fillRect(cx-75, base-6*p, 150, 6*p);
+    if(p>0 && p<1){ for(let i=0;i<10;i++){ ctx.beginPath(); ctx.arc(cx+rand(-60,60), base-rand(4,h+10), rand(4,9), 0, 7); ctx.fillStyle=Math.random()<.5?'rgba(232,131,42,.85)':'rgba(255,200,40,.85)'; ctx.fill(); } }
+  } else if(rx==='steel'){
+    const col = p<1? `rgb(${Math.round(160-60*p)},${Math.round(165-100*p)},${Math.round(170-130*p)})` : '#6b3b22';
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    for(let i=0;i<22;i++){ ctx.beginPath(); ctx.ellipse(cx+((i*37)%90)-45, base-22-((i*13)%26), 26, 10, i, 0, 7); ctx.stroke(); }
+    if(p>0 && p<1){ for(let i=0;i<8;i++){ ctx.beginPath(); ctx.arc(cx+rand(-50,50), base-rand(10,45), 2.5, 0, 7); ctx.fillStyle='#ffb020'; ctx.fill(); } }
+  } else { // ice: cubes turn to a puddle
+    const s = 46*(1-p);
+    ctx.fillStyle='#d7ecf8'; ctx.strokeStyle='#1c75bc'; ctx.lineWidth=2;
+    [-50,0,50].forEach(dx=>{ if(s>2){ ctx.fillRect(cx+dx-s/2, base-s, s, s); ctx.strokeRect(cx+dx-s/2, base-s, s, s);} });
+    ctx.fillStyle='#9fd3f2'; ctx.beginPath(); ctx.ellipse(cx, base-3, 30+70*p, 4+5*p, 0, 0, 7); ctx.fill();
+  }
+}
+function draw(){
+  const c=document.getElementById('scene'), ctx=c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height);
+  const box = boxRect(), p = prog();
+  // table and scale
+  ctx.fillStyle='#c9a77a'; ctx.fillRect(0, 400, c.width, 40);
+  ctx.fillStyle='#45525f'; ctx.fillRect(box.x-30, box.y+box.h, box.w+60, 18);
+  ctx.fillStyle='#2b3440'; ctx.fillRect(box.x-10, box.y+box.h+18, box.w+20, 62);
+  ctx.fillStyle='#bff5c9'; ctx.fillRect(box.x+box.w/2-80, box.y+box.h+30, 160, 40);
+  ctx.fillStyle='#0b3c66'; ctx.font='bold 28px "Courier New",monospace'; ctx.textAlign='center';
+  ctx.fillText(fmt1(currentMass())+' g', box.x+box.w/2, box.y+box.h+60);
+  // container
+  ctx.fillStyle='rgba(234,244,251,.65)'; ctx.fillRect(box.x, box.y, box.w, box.h);
+  ctx.strokeStyle='#0b3c66'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(box.x, box.y); ctx.lineTo(box.x, box.y+box.h); ctx.lineTo(box.x+box.w, box.y+box.h); ctx.lineTo(box.x+box.w, box.y); ctx.stroke();
+  if(state.sealed){ ctx.fillStyle='#0f9d9a'; ctx.fillRect(box.x-8, box.y-12, box.w+16, 12); ctx.fillStyle='#fff'; ctx.font='bold 11px Arial'; ctx.fillText(S.lid, box.x+box.w/2, box.y-2); }
+  else { ctx.fillStyle='#0b3c66'; ctx.font='bold 12px Arial'; ctx.fillText(S.openTop, box.x+box.w/2, box.y-8); }
+  drawContents(ctx, box, p);
+  mols.forEach(m=>{ if(m.gone) return; drawMol(ctx, m, m.x, m.y, 7); });
+  ctx.textAlign='left'; ctx.fillStyle='#45525f'; ctx.font='11px Arial'; ctx.fillText(S.notScale, 8, 432);
+}
+function currentMass(){ const r = runModel(state.rx, state.sealed); return Math.round((r.before + (r.after-r.before)*prog())*10)/10; }
+function step(dt){
+  const box = boxRect(), p = prog();
+  mols.forEach(m=>{
+    if(m.gone) return;
+    const active = m.role==='out' ? p > m.born*0.8 : p > m.born*0.8;
+    if(m.role==='out'){
+      if(!active){ m.x = box.x+box.w/2+rand(-25,25); m.y = box.y+box.h-70; return; }
+      if(state.sealed){ m.x+=m.vx*dt; m.y+=m.vy*dt; if(m.y>box.y+box.h-95){m.vy=-Math.abs(m.vy)-10;} if(m.y<box.y+12){m.vy=Math.abs(m.vy);} if(m.x<box.x+12||m.x>box.x+box.w-12){m.vx*=-1; m.x=Math.max(box.x+12,Math.min(box.x+box.w-12,m.x));} }
+      else { m.y -= 70*dt; m.x += m.vx*dt*0.5; if(m.y < -20) m.gone = true; }
+    } else { // O2 used by the reaction: moves to the burning material and disappears into it
+      if(!active){ if(state.sealed){ m.x+=m.vx*dt; m.y+=m.vy*dt; if(m.y<box.y+12||m.y>box.y+box.h*0.5) m.vy*=-1; if(m.x<box.x+12||m.x>box.x+box.w-12) m.vx*=-1; } return; }
+      const tx = box.x+box.w/2, ty = box.y+box.h-30; const dx=tx-m.x, dy=ty-m.y, d=Math.hypot(dx,dy);
+      if(d<8){ m.gone = true; return; } m.x += dx/d*90*dt; m.y += dy/d*90*dt;
+    }
+  });
+}
+function counters(){
+  const r = runModel(state.rx, state.sealed), p = prog();
+  const inn = Math.round(r.atomsIn*p/ (MOL.O2.length)) * MOL.O2.length;
+  const outMolAtoms = state.rx==='grass'?3:3; // CO2 and H2O both have 3 atoms
+  const out = Math.min(r.atomsOut, Math.round(r.atomsOut*p/outMolAtoms)*outMolAtoms);
+  return {start:r.atomsStart, inn, out, now:r.atomsStart+inn-out};
+}
+function readouts(){
+  document.getElementById('vs').textContent = fmt1(currentMass())+' g';
+  document.getElementById('vt').textContent = fmt1(state.t)+' s';
+  const k = counters();
+  document.getElementById('c0').textContent = k.start; document.getElementById('c1').textContent = k.inn?'+'+k.inn:'0';
+  document.getElementById('c2').textContent = k.out?'−'+k.out:'0'; document.getElementById('c3').textContent = k.now;
+}
+let last=0;
+function loop(ts){
+  if(!state.running) return;
+  const dt = Math.min(0.05,(ts-last)/1000)*state.warp; last=ts;
+  state.t = Math.min(RUN_S, state.t+dt); step(dt); draw(); readouts();
+  if(state.t>2.2) document.getElementById('evid').textContent = S.evid[state.rx];
+  if(state.t>=RUN_S){ finish(); return; }
+  requestAnimationFrame(loop);
+}
+function finish(){
+  state.running=false; state.done=true; drawControls(); document.getElementById('go').disabled=false;
+  const r = runModel(state.rx, state.sealed); state.runs++;
+  const pred = document.getElementById('pred').value.trim() || '—';
+  const tr=document.createElement('tr');
+  [state.runs, S.rx[state.rx], state.sealed?S.sealed:S.open, pred, fmt1(r.before), fmt1(r.after), (r.change>0?'+':r.change<0?'−':'')+fmt1(Math.abs(r.change))].forEach(v=>{const td=document.createElement('td'); td.textContent=v; tr.appendChild(td);});
+  document.getElementById('log').appendChild(tr);
+  const res=document.getElementById('result'); res.style.display='block';
+  res.textContent = S.done.replace('{b}',fmt1(r.before)).replace('{a}',fmt1(r.after));
+}
+function reset(){
+  state.running=false; state.t=0; state.done=false; document.getElementById('go').disabled=false;
+  document.getElementById('result').style.display='none'; document.getElementById('evid').textContent=S.evidWait;
+  setup(); draw(); readouts();
+}
+document.getElementById('go').onclick=()=>{ if(state.running) return; if(state.done) reset(); state.running=true; drawControls(); document.getElementById('go').disabled=true; last=performance.now(); requestAnimationFrame(loop); };
+document.getElementById('reset').onclick=()=>{ reset(); drawControls(); };
+drawControls(); reset();
+</script>
+</body>
+</html>
