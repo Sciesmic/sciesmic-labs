@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing Lab (Laboratorio de aterrizaje)</title>
+<style>
+:root{--blue:#1c75bc;--cyan:#00aeef;--navy:#0b3c66;--tint:#eaf4fb;--teal:#0f9d9a;--grav:#d64545;--air:#1c75bc;--ret:#e8832a;--norm:#2e9e5b}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1d2733;background:#f3f6f9}
+header{background:var(--navy);color:#fff;padding:10px 16px 12px;position:relative}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--cyan);font-weight:700}
+h1{margin:2px 0 0;font-size:22px}
+.sub{font-size:13px;color:#bcd6ee;margin-top:2px}
+main{display:grid;grid-template-columns:300px 1fr;gap:12px;padding:12px;max-width:1180px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel h2{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.ctl{margin-bottom:12px}
+.ctl label{font-weight:700;font-size:13px;display:block;margin-bottom:5px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.seg button{border:2px solid #cfe0ef;background:#fff;border-radius:8px;padding:7px 2px;font-size:13px;cursor:pointer;font-weight:700;color:var(--navy)}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.seg button:focus-visible,.btn:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.btn{width:100%;border:none;border-radius:10px;padding:11px;font-size:15px;font-weight:700;cursor:pointer;margin-top:4px}
+.go{background:var(--teal);color:#fff;border-bottom:4px solid #0a6e6c}
+.reset{background:#e9eef3;color:var(--navy)}
+.pred{width:100%;padding:7px;border:2px solid #cfe0ef;border-radius:8px;font-size:13px}
+.speedrow{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:8px}
+.stage{display:grid;grid-template-columns:1fr 250px;gap:12px}
+@media(max-width:1000px){.stage{grid-template-columns:1fr}}
+canvas{width:100%;display:block;border-radius:10px;background:#dff0fb}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.r{background:var(--tint);border-radius:8px;padding:6px 8px}
+.r .k{font-size:11px;color:#45525f}
+.r .v{font-size:18px;font-weight:700;color:var(--navy)}
+.legend{font-size:12px;margin-top:8px;line-height:1.7}
+.sw{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.result{margin-top:8px;border-radius:10px;padding:10px;font-weight:700;text-align:center;font-size:16px;display:none}
+.SAFE{background:#e3f4ea;color:#1e6b3f}.HARD{background:#fff4d6;color:#8a5a00}.UNSAFE{background:#fde8e8;color:#a32020}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--navy);color:#fff;padding:5px;text-align:left}
+td{border-bottom:1px solid #e3eaf1;padding:5px}
+.note{font-size:11.5px;color:#45525f;margin-top:8px;line-height:1.4}
+footer{text-align:center;font-size:11px;color:#6b7886;padding:10px}
+</style>
+</head>
+<body>
+<header><div class="kick">MISIÓN DE REPASO 3 · ESTACIÓN 5 · LABORATORIO DE SIMULACIÓN</div><h1>Landing Lab (Laboratorio de aterrizaje)</h1><div class="sub">Aterriza la cápsula con seguridad: elige su masa, los paracaídas y la ráfaga de retroempuje, y suéltala desde 300 m.</div></header>
+<main>
+ <section class="panel" aria-label="Ajustes de la misión">
+  <h2>Ajustes de la misión</h2>
+  <div class="ctl"><label id="lm">Masa de la cápsula</label><div class="seg" role="group" aria-labelledby="lm" id="mass"></div></div>
+  <div class="ctl"><label id="lc">Paracaídas principales</label><div class="seg" role="group" aria-labelledby="lc" id="chutes"></div></div>
+  <div class="ctl"><label id="lr">Ráfaga de retroempuje</label><div class="seg" role="group" aria-labelledby="lr" id="retro"></div></div>
+  <div class="ctl"><label for="pred">Predicción</label><input id="pred" class="pred" placeholder="p. ej., aterriza a unos 5 m/s"></div>
+  <button class="btn go" id="go">Soltar la cápsula</button>
+  <button class="btn reset" id="reset">Reiniciar</button>
+  <div class="speedrow"><span>Velocidad de reproducción</span><div class="seg" id="warp" style="grid-template-columns:repeat(3,1fr);flex:1"></div></div>
+  <div class="result" id="result" role="status" aria-live="polite"></div>
+  <p class="note">Modelo de enseñanza. Todos los números son valores de muestra de Sciesmic, no datos de vuelo de New Shepard. La ráfaga se enciende a 2 m del suelo. Aterrizar a 2 m/s o menos = SEGURO.</p>
+ </section>
+ <section>
+  <div class="panel stage">
+   <canvas id="scene" width="640" height="460" aria-label="Cápsula que cae hacia el desierto con flechas de fuerza"></canvas>
+   <div>
+    <div class="read">
+     <div class="r"><div class="k">Altura</div><div class="v" id="vh">300 m</div></div>
+     <div class="r"><div class="k">Rapidez</div><div class="v" id="vv">20.0 m/s</div></div>
+     <div class="r"><div class="k">Fuerza neta</div><div class="v" id="vn">—</div></div>
+     <div class="r"><div class="k">Aceleración</div><div class="v" id="va">—</div></div>
+     <div class="r" style="grid-column:span 2"><div class="k">Tiempo</div><div class="v" id="vt">0.0 s</div></div>
+    </div>
+    <div class="legend">
+     <div><span class="sw" style="background:var(--grav)"></span>Gravedad (peso)</div>
+     <div><span class="sw" style="background:var(--air)"></span>Resistencia del aire</div>
+     <div><span class="sw" style="background:var(--ret)"></span>Ráfaga de retroempuje</div>
+     <div><span class="sw" style="background:var(--norm)"></span>Fuerza normal (después de aterrizar)</div>
+    </div>
+    <canvas id="graph" width="250" height="170" style="margin-top:8px;background:#fff;border:1px solid #e3eaf1" aria-label="Gráfica de rapidez contra tiempo"></canvas>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+   <h2>Registro de datos</h2>
+   <table><thead><tr><th>#</th><th>Masa de la cápsula</th><th>Paracaídas principales</th><th>Ráfaga de retroempuje</th><th>Predicción</th><th>Rapidez a 10 m</th><th>Aterrizaje</th><th>Resultado</th></tr></thead><tbody id="log"></tbody></table>
+  </div>
+ </section>
+</main>
+<footer>©Sciesmic 2026 | sciesmic.com · Landing Lab · Misión: Aterrizaje seguro</footer>
+<script>
+// Landing Lab teaching model (Sciesmic sample values, not real flight data).
+// Shared by the sim (embedded) and by expected-results generation (node).
+const MODEL = {
+  g: 9.8, h0: 300, v0: 20, kChute: 630, kBody: 4,
+  retroHeight: 2.0, retroHold: 0.3, dt: 0.005,
+  masses: [6000, 8000, 10000, 12000], chutes: [0, 1, 2, 3], retros: [0, 100, 200, 300], // kN
+};
+function forces(m, n, v, retroOn, T) {
+  const W = m * MODEL.g;
+  const D = (MODEL.kBody + MODEL.kChute * n) * v * Math.abs(v);
+  const R = retroOn ? T * 1000 : 0;
+  const up = D + R;
+  return { W, D, R, net: W - up }; // + = downward
+}
+function run(m, n, TkN, record) {
+  let h = MODEL.h0, v = MODEL.v0, t = 0, log = [], v10 = null, retroUsed = 0;
+  while (h > 0 && t < 600) {
+    const retroOn = TkN > 0 && h <= MODEL.retroHeight;
+    let f = forces(m, n, v, retroOn, TkN);
+    if (retroOn && v <= MODEL.retroHold && f.net < 0) { // burst eases off to hold a gentle speed
+      f = { ...f, R: f.W - f.D, net: 0 };
+    }
+    const a = f.net / m;
+    if (record && Math.round(t / MODEL.dt) % Math.round(0.1 / MODEL.dt) === 0)
+      log.push({ t: +t.toFixed(2), h: +h.toFixed(2), v: +v.toFixed(3), W: Math.round(f.W), D: Math.round(f.D), R: Math.round(f.R), net: Math.round(f.net), a: +a.toFixed(3) });
+    v += a * MODEL.dt; h -= v * MODEL.dt; t += MODEL.dt;
+    if (v10 === null && h <= 10) v10 = v;
+  }
+  const vt = Math.sqrt(m * MODEL.g / (MODEL.kBody + MODEL.kChute * n));
+  return { touchdown: +v.toFixed(2), time: +t.toFixed(1), speedAt10m: +v10.toFixed(2), terminal: +vt.toFixed(2), log };
+}
+function rating(v) { return v <= 2 ? 'SAFE' : v <= 5 ? 'HARD' : 'UNSAFE'; }
+
+
+const S = {"locale": "es-MX", "off": "Apagada", "down": "hacia abajo", "up": "hacia arriba", "g_short": "gravedad", "d_short": "aire", "r_short": "ráfaga", "n_short": "normal", "capped": "Las flechas largas se acortan para caber.", "g_y": "m/s", "g_x": "tiempo (s)", "touch_res": "Aterrizaje a {v} m/s: {r}", "SAFE": "SEGURO", "HARD": "BRUSCO", "UNSAFE": "PELIGROSO"};
+const state = {m:10000, n:3, T:0, warp:2, running:false, run:null, runs:0};
+function seg(id, vals, fmt, key){
+  const el=document.getElementById(id); el.innerHTML='';
+  vals.forEach(v=>{const b=document.createElement('button'); b.textContent=fmt(v); b.className=state[key]===v?'on':'';
+    b.setAttribute('aria-pressed', state[key]===v); b.onclick=()=>{ if(state.running) return; state[key]=v; seg(id, vals, fmt, key); if(key!=='warp') reset(); }; el.appendChild(b);});
+}
+const fmtN = x => x.toLocaleString(S.locale);
+function controls(){
+  seg('mass', MODEL.masses, v=>fmtN(v)+' kg','m');
+  seg('chutes', MODEL.chutes, v=>String(v),'n');
+  seg('retro', MODEL.retros, v=>v?v+' kN':S.off,'T');
+  seg('warp', [1,2,5], v=>v+'×','warp');
+}
+// live integrator: same rules as run() in the model
+let sim = null;
+function newSim(){ return {h:MODEL.h0, v:MODEL.v0, t:0, done:false, trace:[], f:null, a:0, steady:null}; }
+function step(s, dt){
+  const retroOn = state.T>0 && s.h<=MODEL.retroHeight;
+  let f = forces(state.m, state.n, s.v, retroOn, state.T);
+  if (retroOn && s.v<=MODEL.retroHold && f.net<0) f = {...f, R:f.W-f.D, net:0};
+  const a = f.net/state.m; s.f=f; s.a=a;
+  s.v += a*dt; s.h -= s.v*dt; s.t += dt;
+  if (s.steady===null && s.h<=10) s.steady = s.v;
+  if (s.h<=0){ s.h=0; s.done=true; }
+}
+const sc = document.getElementById('scene'), cx = sc.getContext('2d');
+const gr = document.getElementById('graph'), gx = gr.getContext('2d');
+function yOf(h){ // nonlinear height scale so the last meters are visible
+  const H=sc.height, ground=H-70; return ground - (Math.sqrt(h/MODEL.h0))*(ground-70);
+}
+function arrow(x,y,len,color,label){
+  if (Math.abs(len)<2) return;
+  cx.strokeStyle=color; cx.fillStyle=color; cx.lineWidth=7; cx.lineCap='round';
+  cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x,y+len-(len>0?10:-10)); cx.stroke();
+  cx.beginPath(); cx.moveTo(x-9,y+len-(len>0?12:-12)); cx.lineTo(x+9,y+len-(len>0?12:-12)); cx.lineTo(x,y+len); cx.closePath(); cx.fill();
+  if(label){cx.font='bold 12px Arial'; cx.fillText(label, x+12, y+len/2+4);}
+}
+function drawScene(){
+  const W=sc.width,H=sc.height; cx.clearRect(0,0,W,H);
+  const g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#bfe3f7'); g.addColorStop(1,'#eef7fd'); cx.fillStyle=g; cx.fillRect(0,0,W,H);
+  // mountains + desert
+  cx.fillStyle='#c9b48a'; cx.beginPath(); cx.moveTo(0,H-70); cx.lineTo(90,H-130); cx.lineTo(170,H-95); cx.lineTo(260,H-150); cx.lineTo(360,H-90); cx.lineTo(470,H-140); cx.lineTo(560,H-100); cx.lineTo(W,H-125); cx.lineTo(W,H-70); cx.fill();
+  cx.fillStyle='#e3d3b0'; cx.fillRect(0,H-70,W,70);
+  // height ticks
+  cx.fillStyle='#45525f'; cx.font='11px Arial';
+  [300,200,100,50,20,10,2,0].forEach(h=>{const y=yOf(h); cx.fillRect(W-46,y,8,1.5); cx.fillText(h+' m',W-36,y+4);});
+  const s = sim || newSim(); const x = W/2-40, y = yOf(s.h);
+  // parachutes
+  const chuteOpen = state.n>0;
+  for(let k=0;k<state.n;k++){const off=(k-(state.n-1)/2)*58; const top=y-120;
+    cx.fillStyle = k===1?'#e8832a':'#fff'; cx.strokeStyle='#0b3c66'; cx.lineWidth=2;
+    cx.beginPath(); cx.arc(x+off, top, 28, Math.PI, 0); cx.closePath(); cx.fill(); cx.stroke();
+    cx.lineWidth=1; cx.beginPath(); cx.moveTo(x+off-28,top); cx.lineTo(x-16,y-44); cx.moveTo(x+off+28,top); cx.lineTo(x+16,y-44); cx.stroke();}
+  // capsule
+  cx.fillStyle='#f4f6f8'; cx.strokeStyle='#0b3c66'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(x-32,y); cx.lineTo(x+32,y); cx.lineTo(x+19,y-44); cx.lineTo(x-19,y-44); cx.closePath(); cx.fill(); cx.stroke();
+  cx.fillStyle='#00aeef'; cx.fillRect(x-8,y-28,16,11);
+  // retro burst
+  if (s.f && s.f.R>0 && !s.done){ cx.fillStyle='#f6a04d'; [-18,0,18].forEach(d=>{cx.beginPath(); cx.moveTo(x+d-7,y); cx.lineTo(x+d+7,y); cx.lineTo(x+d,y+26+Math.random()*6); cx.closePath(); cx.fill();}); }
+  // force arrows (scaled: 98 kN ~ 70 px, capped)
+  const sc2 = 70/98000, cap = 150;
+  const f = s.f || forces(state.m, state.n, s.v, false, 0);
+  const ay = y-22;
+  if (s.done){
+    arrow(x-70, ay, Math.min(f.W*sc2,cap), getComputedStyle(document.body).getPropertyValue('--grav'), S.g_short);
+    arrow(x+70, ay, -Math.min(f.W*sc2,cap), '#2e9e5b', S.n_short);
+  } else {
+    arrow(x-70, ay, Math.min(f.W*sc2,cap), '#d64545', S.g_short);
+    arrow(x+70, ay, -Math.min(f.D*sc2,cap), '#1c75bc', S.d_short);
+    if (f.R>0) arrow(x+120, ay, -Math.min(f.R*sc2,cap), '#e8832a', S.r_short);
+  }
+  if (f.D*sc2>cap || f.W*sc2>cap){ cx.fillStyle='#45525f'; cx.font='11px Arial'; cx.fillText(S.capped, 12, 20); }
+}
+function drawGraph(){
+  const W=gr.width,H=gr.height; gx.clearRect(0,0,W,H);
+  gx.fillStyle='#e3f4ea'; const y2=H-22-(2/22)*(H-34); gx.fillRect(34,y2,W-40,H-22-y2);
+  gx.strokeStyle='#9fb2c4'; gx.lineWidth=1; gx.beginPath(); gx.moveTo(34,8); gx.lineTo(34,H-22); gx.lineTo(W-6,H-22); gx.stroke();
+  gx.fillStyle='#45525f'; gx.font='10px Arial'; gx.fillText(S.g_y,2,10); gx.fillText(S.g_x,W-44,H-6);
+  [0,5,10,15,20].forEach(v=>{const y=H-22-(v/22)*(H-34); gx.fillText(v,16,y+3);});
+  const s=sim; if(!s||!s.trace.length) return; const tmax=Math.max(45,s.t);
+  gx.strokeStyle='#0f9d9a'; gx.lineWidth=2.2; gx.beginPath();
+  s.trace.forEach((p,i)=>{const X=34+(p[0]/tmax)*(W-40), Y=H-22-(Math.min(p[1],22)/22)*(H-34); i?gx.lineTo(X,Y):gx.moveTo(X,Y);}); gx.stroke();
+}
+function readouts(){
+  const s=sim||newSim(), f=s.f;
+  document.getElementById('vh').textContent = s.h.toFixed(s.h<10?1:0)+' m';
+  document.getElementById('vv').textContent = s.v.toFixed(1)+' m/s';
+  document.getElementById('vt').textContent = s.t.toFixed(1)+' s';
+  if (f){ const net=f.net; document.getElementById('vn').textContent = Math.abs(net)<500 ? '≈ 0 N' : fmtN(Math.round(Math.abs(net)/100)*100)+' N '+(net>0?S.down:S.up);
+          document.getElementById('va').textContent = Math.abs(s.a)<0.05 ? '≈ 0' : Math.abs(s.a).toFixed(1)+' m/s² '+(s.a>0?S.down:S.up); }
+  else { document.getElementById('vn').textContent='—'; document.getElementById('va').textContent='—'; }
+}
+let last=null;
+function loop(ts){
+  if(!state.running) return;
+  if(last===null) last=ts; let real=Math.min(0.05,(ts-last)/1000); last=ts;
+  // slow down near the ground so the burst is visible
+  const w = sim.h<6 ? Math.min(state.warp,1)*0.35 : state.warp;
+  let simt = real*w, k=0;
+  while(simt>0 && !sim.done && k<4000){ const dt=Math.min(MODEL.dt, simt); step(sim, dt); simt-=dt; k++; }
+  if (sim.trace.length===0 || sim.t - sim.trace[sim.trace.length-1][0] > 0.1) sim.trace.push([sim.t, sim.v]);
+  drawScene(); drawGraph(); readouts();
+  if(sim.done){ finish(); return; }
+  requestAnimationFrame(loop);
+}
+function finish(){
+  state.running=false; document.getElementById('go').disabled=false;
+  const v=sim.v, rate=rating(v); const el=document.getElementById('result');
+  el.className='result '+rate; el.style.display='block'; el.textContent=S.touch_res.replace('{v}', v.toFixed(1)).replace('{r}', S[rate]);
+  state.runs++; const tr=document.createElement('tr');
+  const pred=document.getElementById('pred').value||'—';
+  [state.runs, fmtN(state.m)+' kg', state.n, state.T?state.T+' kN':S.off, pred, (sim.steady??v).toFixed(1)+' m/s', v.toFixed(1)+' m/s', S[rate]].forEach(c=>{const td=document.createElement('td'); td.textContent=c; tr.appendChild(td);});
+  document.getElementById('log').appendChild(tr);
+  drawScene();
+}
+function reset(){ state.running=false; sim=newSim(); last=null; document.getElementById('result').style.display='none'; document.getElementById('go').disabled=false; drawScene(); drawGraph(); readouts(); }
+document.getElementById('go').onclick=()=>{ if(state.running) return; sim=newSim(); last=null; state.running=true; document.getElementById('go').disabled=true; document.getElementById('result').style.display='none'; requestAnimationFrame(loop); };
+document.getElementById('reset').onclick=reset;
+controls(); reset();
+</script>
+</body>
+</html>
